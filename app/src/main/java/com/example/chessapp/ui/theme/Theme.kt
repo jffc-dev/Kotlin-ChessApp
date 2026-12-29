@@ -1,0 +1,44 @@
+package com.example.chessapp.ui.theme
+
+import android.app.Activity
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+
+// Un solo esquema de colores con temática de ajedrez (madera oscura y marfil).
+private val ChessColorScheme = darkColorScheme(
+    primary = LightSquare,
+    onPrimary = Walnut,
+    secondary = DarkSquare,
+    onSecondary = Walnut,
+    background = Walnut,
+    onBackground = Ivory,
+    surface = Walnut,
+    onSurface = Ivory,
+    error = ClockFlagged
+)
+
+@Composable
+fun ChessAppTheme(content: @Composable () -> Unit) {
+    val colorScheme = ChessColorScheme
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            window.statusBarColor = colorScheme.background.toArgb()
+            window.navigationBarColor = colorScheme.background.toArgb()
+            // Fondo oscuro -> iconos de la barra de estado en claro
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+        }
+    }
+
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = Typography,
+        content = content
+    )
+}
