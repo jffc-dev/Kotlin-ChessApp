@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -47,8 +48,7 @@ import com.example.chessapp.ui.theme.MutedIvory
 import com.example.chessapp.ui.theme.Walnut
 import kotlinx.coroutines.delay
 
-/** Tiempo inicial de cada jugador: 10 minutos, en milisegundos. */
-private const val INITIAL_TIME_MS = 10 * 60 * 1000L
+private fun minutesToMs(minutes: Int) = minutes * 60 * 1000L
 
 enum class Player { WHITE, BLACK }
 
@@ -59,12 +59,16 @@ private fun Player.opponent() = if (this == Player.WHITE) Player.BLACK else Play
  * El de arriba (negras) está girado 180° para el jugador que se sienta enfrente.
  */
 @Composable
-fun ChessClockScreen() {
-    var whiteTimeMs by rememberSaveable { mutableStateOf(INITIAL_TIME_MS) }
-    var blackTimeMs by rememberSaveable { mutableStateOf(INITIAL_TIME_MS) }
+fun ChessClockScreen(
+    minutesPerPlayer: Int,                       // valor guardado en DataStore
+    onMinutesPerPlayerChange: (Int) -> Unit      // se llama al guardar en ajustes
+) {
+    var whiteTimeMs by rememberSaveable { mutableStateOf(minutesToMs(minutesPerPlayer)) }
+    var blackTimeMs by rememberSaveable { mutableStateOf(minutesToMs(minutesPerPlayer)) }
     // null = la partida todavía no ha empezado
     var activePlayer by rememberSaveable { mutableStateOf<Player?>(null) }
     var isPaused by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
 
     val isGameOver = whiteTimeMs == 0L || blackTimeMs == 0L
 
@@ -102,11 +106,30 @@ fun ChessClockScreen() {
         }
     }
 
-    fun reset() {
-        whiteTimeMs = INITIAL_TIME_MS
-        blackTimeMs = INITIAL_TIME_MS
+    fun reset(minutes: Int = minutesPerPlayer) {
+        whiteTimeMs = minutesToMs(minutes)
+        blackTimeMs = minutesToMs(minutes)
         activePlayer = null
         isPaused = false
+    }
+
+    // Abrir ajustes pausa la partida si estaba corriendo
+    fun openSettings() {
+        if (activePlayer != null && !isGameOver) isPaused = true
+        showSettings = true
+    }
+
+    if (showSettings) {
+        TimeSettingsDialog(
+            currentMinutes = minutesPerPlayer,
+            gameInProgress = activePlayer != null,
+            onConfirm = { minutes ->
+                onMinutesPerPlayerChange(minutes) // lo guarda en el teléfono
+                reset(minutes) // aplica el nuevo tiempo a ambos jugadores
+                showSettings = false
+            },
+            onDismiss = { showSettings = false }
+        )
     }
 
     Column(
@@ -129,7 +152,8 @@ fun ChessClockScreen() {
             // Antes de empezar o en pausa se muestra ▶; con el reloj corriendo, ⏸
             showPlay = activePlayer == null || isPaused,
             onPlayPause = ::onPlayPause,
-            onReset = ::reset
+            onSettings = ::openSettings,
+            onReset = { reset() }
         )
 
         ClockPanel(
@@ -196,6 +220,7 @@ private fun ControlBar(
     canPlayPause: Boolean,
     showPlay: Boolean,
     onPlayPause: () -> Unit,
+    onSettings: () -> Unit,
     onReset: () -> Unit
 ) {
     Row(
@@ -210,6 +235,10 @@ private fun ControlBar(
             } else {
                 PauseIcon(tint)
             }
+        }
+        Spacer(Modifier.width(32.dp))
+        IconButton(onClick = onSettings) {
+            Icon(Icons.Filled.Settings, contentDescription = "Ajustes", tint = Ivory)
         }
         Spacer(Modifier.width(32.dp))
         IconButton(onClick = onReset) {
@@ -247,6 +276,6 @@ private fun formatTime(ms: Long): String {
 @Composable
 fun ChessClockScreenPreview() {
     ChessAppTheme {
-        ChessClockScreen()
+        ChessClockScreen(minutesPerPlayer = 10, onMinutesPerPlayerChange = {})
     }
 }
